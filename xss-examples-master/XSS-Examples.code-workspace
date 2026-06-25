@@ -1,0 +1,31 @@
+{
+    "folders": [
+        {
+            "path": "."
+        }
+    ],
+    "settings": {
+        "files.eol": "\n",
+    },
+    "extensions": {
+        "recommendations": [
+            "redhat.java",
+            "EditorConfig.EditorConfig"
+        ],
+    },
+    "tasks": {
+        "version": "2.0.0",
+        "tasks": [
+            {
+                "label": "just build",
+                "type": "shell",
+                "command": "just build",
+                "group": {
+                    "kind": "build",
+                    "isDefault": true
+                },
+                "isBackground": false
+            }
+        ]
+    }
+}

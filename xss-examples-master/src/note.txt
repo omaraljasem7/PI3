@@ -1,0 +1,1 @@
+podman run --rm -p 1337:8888 git-registry.thm.de/praktische-informatik-2/registry/cookie-collector:latest

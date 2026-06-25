@@ -1,0 +1,41 @@
+{{> partials/header }}
+
+      <h2>This is me ↓↓↓</h2>
+      {{!-- https://static.zerochan.net/Pichu.full.1426640.jpg --}}
+      <img id="me" src="/static/Pichu.jpg">
+
+      <p>Please leave your nice guestbook comments here:</p>
+      <form style="display: flex; flex-direction: column;" action="/pichu/new-comment" method="POST">
+          <label for="name">Name:</label>
+          <input type="text" id="name" name="name" placeholder="Your name" required>
+
+          <label for="comment">Comment:</label>
+          <textarea id="comment" name="comment" rows="5" placeholder="Your comment" required></textarea>
+
+          <button type="submit">Submit</button>
+      </form>
+
+      <h2>Guestbook</h2>
+      {{#each comments}}
+        {{!-- Three brackets mean the variable content is not escaped. This allows a stored XSS attack. --}}
+        <p><strong>{{{name}}}</strong> said: {{{comment}}}</p>
+      {{/each}}
+  </main>
+
+  <footer style="background: #333; color: #fff; margin-top: 4rem; padding: 1rem;">
+{{#if isAdmin}}
+    <p><strong>Hi Pichu! You are logged in!</strong></p>
+    <p>This is the super secret Admin section. You only see this if you are Admin!</p>
+    <form action="/pichu/logout" method="POST">
+        <button type="submit">Logout</button>
+    </form>
+{{else}}
+    <form id="loginform" action="/pichu/login" method="POST">
+        <label for="password">Admin Password:</label>
+        <input type="password" id="password" name="password" required></textarea>
+        <button type="submit">Login</button>
+    </form>
+{{/if}}
+  </footer>
+
+{{> partials/footer }}
