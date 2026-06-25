@@ -1,0 +1,44 @@
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+JDK_IMAGE := "docker.io/library/eclipse-temurin:25-jdk-alpine"
+JRE_IMAGE := "docker.io/library/eclipse-temurin:25-jre-alpine"
+OUT_DIR := "./target"
+
+PODMAN_CMD := 'podman run --rm --userns=keep-id -v ./:/app:Z --workdir /app'
+
+[private]
+@default:
+    just --list
+
+# Builds a jar from the vert.x project
+build:
+    {{PODMAN_CMD}} '{{JDK_IMAGE}}' sh ./mvnw package
+
+# Serves the last build of the vert.x project
+serve:
+    {{PODMAN_CMD}} -p 8888:8888 '{{JRE_IMAGE}}' java -jar {{OUT_DIR}}/Webserver-1.0.0-SNAPSHOT-fat.jar
+
+MANIFEST := "git-registry.thm.de/praktische-informatik-2/registry/cookie-collector:latest"
+# Builds the podman image
+build-image:build
+    podman manifest rm -i '{{MANIFEST}}'
+    podman manifest create '{{MANIFEST}}'
+    podman build --platform linux/amd64,linux/arm64 --manifest '{{MANIFEST}}' .
+
+# Pushes the latest podman image to the registry
+publish:
+    podman manifest push --all '{{MANIFEST}}'
+
+# Removes build directory
+[group("Maintainance")]
+clean:
+    {{PODMAN_CMD}} '{{JRE_IMAGE}}' rm -rf '{{OUT_DIR}}'
+
+# Resets the project completely
+[group("Maintainance")]
+reset:clean
+    {{PODMAN_CMD}} '{{JRE_IMAGE}}' rm -rf .m2
+
+# Opens a shell in node-container with mounted project
+[group("Maintainance")]
+shell:
+    {{PODMAN_CMD}} -ti '{{JRE_IMAGE}}' sh
