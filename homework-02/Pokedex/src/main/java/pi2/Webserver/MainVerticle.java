@@ -10,9 +10,14 @@ import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
+import io.vertx.ext.auth.PubSecKeyOptions;
+import io.vertx.ext.auth.jwt.JWTAuth;
+import io.vertx.ext.auth.jwt.JWTAuthOptions;
+import io.vertx.ext.web.RequestBody;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.CorsHandler;
+import io.vertx.ext.web.handler.JWTAuthHandler;
 import io.vertx.ext.web.handler.StaticHandler;
 import io.vertx.ext.web.templ.handlebars.HandlebarsTemplateEngine;
 import io.vertx.ext.web.handler.BodyHandler;
@@ -21,6 +26,8 @@ import pi2.Webserver.Pokemon;
 
 public class MainVerticle extends VerticleBase {
   private HandlebarsTemplateEngine engine;
+  //JWT
+  private JWTAuth jwtAuth;
   private final int PORT = 8888;
 
   private void handleGetPokedex(RoutingContext ctx) {
@@ -186,12 +193,65 @@ public class MainVerticle extends VerticleBase {
       .setStatusCode(200)
       .end(pokemon.toJson().encode());
   }
+  private void handleGetEvoli(RoutingContext ctx){
+
+    Pokemon pokemon = Pokemon.GEN1[132];
+    Map<String,Object> data= new HashMap<>();
+    data.put("pokemon",pokemon.toJson());
+    // render the detail.hbs
+    engine.render(data, "templates/detail.hbs")
+      .onComplete(res -> {
+        if (res.succeeded()) {
+          ctx.response()
+            .putHeader("content-type", "text/html; charset=utf-8")
+            .setStatusCode(200)
+            .end(res.result());
+        } else {
+          ctx.fail(res.cause());
+        }
+      });
+
+  }
+
+
+  // handleLogin
+  private void handleLogin(RoutingContext ctx){
+
+    JsonObject body = ctx.body().asJsonObject();
+    if (body == null ){
+      ctx.response().setStatusCode(400).end("No Body");
+      return;
+    }
+    String username = body.getString("username");
+    String password = body.getString("password");
+    if("Ash".equals(username) && "SuperSecret".equals(password)){
+      String token = jwtAuth.generateToken(
+        new JsonObject().put("sub",username));
+      ctx.response()
+        .putHeader("Content-Type","application/json")
+        .setStatusCode(200)
+        .end(new JsonObject().put("token",token).encode());
+    }
+    else{
+      ctx.response()
+        .setStatusCode(400)
+        .end("false Login-Data");
+    }
+
+  }
 
 
   @Override
   public Future<?> start() {
     var router = Router.router(vertx);
     engine = HandlebarsTemplateEngine.create(vertx);
+    //JWT Provider
+    // RICHTIG -- Ergebnis wird in jwtAuth gespeichert
+    jwtAuth = JWTAuth.create(vertx, new JWTAuthOptions()
+      .addPubSecKey(new PubSecKeyOptions()
+        .setAlgorithm("HS256")
+        .setBuffer("pokedex-secret-key-2026")));
+
 
     //CORS HANDLER
     CorsHandler corsHandler =
@@ -213,18 +273,28 @@ public class MainVerticle extends VerticleBase {
     router.get("/api/v1/pokemon").handler(this::handleGetAllPokemon);
     //2 GET By Id
     router.get("/api/v1/pokemon/:id").handler(this::handleGetPokemonById);
-    //3 PUT By Id
-    router.put("/api/v1/pokemon/:id").handler(this::handlePutPokemon);
-    //4 Patch By Id
-    router.patch("/api/v1/pokemon/:id").handler(this::handlePatchPokemon);
+//    //3 PUT By Id
+//    router.put("/api/v1/pokemon/:id").handler(this::handlePutPokemon);
+//    //4 Patch By Id
+//    router.patch("/api/v1/pokemon/:id").handler(this::handlePatchPokemon);
 
+    // PUT & PATCH for JWT
+    JWTAuthHandler  jwtAuthHandler=JWTAuthHandler.create(jwtAuth);
+    router.put("/api/v1/pokemon/:id").handler(jwtAuthHandler).handler(this::handlePutPokemon);
+    router.patch("/api/v1/pokemon/:id").handler(jwtAuthHandler).handler(this::handlePatchPokemon);
 
-    /*
+    router.get("/evoli").handler(this::handleGetEvoli);
+
+    //login
+    router.post("/login").handler(this::handleLogin);
+
     //test to check if the MainVerticle works
     router.get("/").handler(context->{
       context.response().end("Home Test");
     });
-     */
+
+
+
 
 
     return vertx.createHttpServer()
@@ -233,6 +303,8 @@ public class MainVerticle extends VerticleBase {
           System.out.println("Webserver started: http://localhost:" + PORT);
         });
   }
+
+
 
   public static void main(String[] args) {
     Vertx vertx = Vertx.vertx();
